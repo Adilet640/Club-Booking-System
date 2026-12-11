@@ -1,0 +1,55 @@
+const assert = require('node:assert/strict');
+const initDb = require('../server/init-db');
+const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
+async function request(path, method='GET', body) {
+  const res = await fetch(base + '/api' + path, { method, headers: { 'Content-Type':'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json();
+  return { status: res.status, data };
+}
+function ok(result, status=200) { assert.equal(result.status, status, JSON.stringify(result.data)); return result.data; }
+(async () => {
+  ok(await request('/health'));
+  assert.equal(ok(await request('/zones')).length, 4);
+  assert.equal(ok(await request('/pcs')).length, 18);
+  assert.equal(ok(await request('/tariffs')).length, 8);
+  assert.equal(ok(await request('/clients')).length, 8);
+  assert.equal(ok(await request('/bookings')).length, 13);
+  const phone = '+7701' + String(Date.now()).slice(-8);
+  const client = ok(await request('/clients','POST',{full_name:'Сынақ клиенті',phone}),201);
+  ok(await request('/payments','POST',{client_id:client.client_id,amount:30000,payment_method:'qr'}),201);
+  ok(await request('/bar-orders','POST',{client_id:client.client_id,item_name:'Су',quantity:2,unit_price:250}),201);
+  let finance = ok(await request('/clients')).find(c=>c.client_id===client.client_id);
+  assert.equal(Number(finance.balance),29500);
+  assert.equal(Number(finance.balance_difference),0);
+  const start = new Date(Date.now()+15*60000);
+  const end = new Date(start.getTime()+3600000);
+  const q = new URLSearchParams({start_time:start.toISOString(),end_time:end.toISOString(),zone_id:'4'});
+  assert.ok(ok(await request('/available-pcs?'+q)).some(p=>p.pc_id===18));
+  const booking = ok(await request('/bookings','POST',{client_id:client.client_id,pc_id:18,tariff_id:7,start_time:start.toISOString()}),201);
+  assert.equal(Number(booking.total_amount),2200);
+  assert.equal(new Date(booking.end_time).getTime()-new Date(booking.start_time).getTime(),3600000);
+  const overlap = await request('/bookings','POST',{client_id:client.client_id,pc_id:18,tariff_id:7,start_time:start.toISOString()});
+  assert.equal(overlap.status,409);
+  assert.match(overlap.data.error,/бос емес/);
+  ok(await request(`/bookings/${booking.booking_id}/status`,'PATCH',{status:'active'}));
+  ok(await request(`/bookings/${booking.booking_id}/status`,'PATCH',{status:'completed'}));
+  const second = ok(await request('/bookings','POST',{client_id:client.client_id,pc_id:17,tariff_id:7,start_time:new Date(Date.now()+4*3600000).toISOString()}),201);
+  const cancelled = ok(await request(`/bookings/${second.booking_id}/status`,'PATCH',{status:'cancelled'}));
+  assert.equal(Number(cancelled.total_amount),0);
+  const unavailable = await request(`/bookings/${second.booking_id}/status`,'PATCH',{status:'active'});
+  assert.equal(unavailable.status,400);
+  ok(await request('/pcs/17/status','PATCH',{status:'maintenance'}));
+  ok(await request('/pcs/17/status','PATCH',{status:'retired'}));
+  ok(await request('/pcs/17/status','PATCH',{status:'available'}));
+  finance = ok(await request('/clients')).find(c=>c.client_id===client.client_id);
+  assert.equal(Number(finance.balance),27300);
+  assert.equal(Number(finance.balance_difference),0);
+  const reports = ok(await request('/reports'));
+  assert.equal(reports.zones.length,4);
+  assert.equal(reports.zones.reduce((sum,z)=>sum+Number(z.revenue),0),16500);
+  await initDb();
+  assert.equal(ok(await request('/pcs')).length,18);
+  assert.equal(ok(await request('/clients')).length,9);
+  assert.equal(ok(await request('/bookings')).length,15);
+  console.log('API сценарийлері және қайта инициализация сәтті өтті');
+})().catch(error => { console.error(error); process.exitCode=1; });

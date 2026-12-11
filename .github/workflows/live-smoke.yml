@@ -4,6 +4,37 @@ on:
     branches: [main]
   workflow_dispatch:
 jobs:
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: club
+          POSTGRES_PASSWORD: club_test
+          POSTGRES_DB: club_booking
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U club -d club_booking"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://club:club_test@127.0.0.1:5432/club_booking
+      PORT: '3000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - name: PostgreSQL және HTTP сценарийлері
+        run: |
+          npm start > /tmp/club-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health > /dev/null; then break; fi
+            sleep 2
+          done
+          node tests/api-smoke.js
   smoke:
     runs-on: ubuntu-latest
     steps:
