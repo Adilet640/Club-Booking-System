@@ -8,13 +8,15 @@
   <script defer src="/js/app.js"></script>
 </head>
 <body>
-  <header class="topbar"><div class="brand"><span class="mark">C</span><div><strong>Клуб есебі</strong><small>Әкімші жұмыс орны</small></div></div><span class="today" id="today"></span></header>
+  <header class="topbar"><div class="brand"><span class="mark">C</span><div><strong>Клуб есебі</strong><small>Әкімші жұмыс орны</small></div></div><div class="top-actions"><span class="today" id="today"></span><button class="btn secondary" id="refresh-btn">Жаңарту</button><button class="btn secondary" id="logout-btn" hidden>Шығу</button></div></header>
   <div class="layout"><nav class="sidebar" aria-label="Бөлімдер">
     <button class="nav active" data-page="pcs">Орындар және ПК</button>
     <button class="nav" data-page="bookings">Брондау</button>
     <button class="nav" data-page="clients">Клиенттер мен төлемдер</button>
     <button class="nav" data-page="reports">Есептер (SQL)</button>
   </nav><main id="main" class="main"><div class="loading">Деректер жүктелуде…</div></main></div>
+  <div id="login-overlay" class="overlay" hidden><form id="login-form" class="login-box"><h1>Әкімші панелі</h1><p class="hint">Жұмысты бастау үшін әкімші құпиясөзін енгізіңіз.</p><label for="password">Құпиясөз</label><input id="password" name="password" type="password" autocomplete="current-password" required><button class="btn" type="submit">Кіру</button><p class="hint">Жергілікті демо: admin123. Жарияланған сайтта ADMIN_PASSWORD қолданылады.</p></form></div>
+  <dialog id="detail-dialog"><div id="detail-content"></div><button class="btn secondary" id="detail-close">Жабу</button></dialog>
   <div id="toast" role="alert" aria-live="assertive" hidden></div>
 </body>
 </html>

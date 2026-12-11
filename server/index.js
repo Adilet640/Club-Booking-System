@@ -2,11 +2,16 @@ const express = require('express');
 const path = require('path');
 const pool = require('./db');
 const initDb = require('./init-db');
+const auth = require('./auth');
 
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../public')));
 const route = express.Router();
+route.post('/auth/login', auth.login);
+route.post('/auth/logout', auth.logout);
+route.get('/auth/session', auth.session);
+route.use((req, res, next) => req.method === 'GET' ? next() : auth.requireAdmin(req, res, next));
 const statuses = ['booked', 'active', 'completed', 'cancelled'];
 const pcStatuses = ['available', 'maintenance', 'retired'];
 const methods = ['cash', 'card', 'qr'];
@@ -130,7 +135,7 @@ route.post('/bar-orders', async (req, res, next) => {
 route.get('/bar-orders', async (_req, res, next) => {
   try { res.json((await pool.query('SELECT o.*, c.full_name FROM bar_orders o JOIN clients c USING (client_id) ORDER BY o.ordered_at DESC')).rows); } catch (e) { next(e); }
 });
-route.get('/reports', async (_req, res, next) => {
+route.get(['/reports', '/analytics'], async (_req, res, next) => {
   try {
     const [zones, tariffs, clients, lowBalance] = await Promise.all([
       pool.query(`SELECT z.zone_name,
