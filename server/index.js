@@ -92,7 +92,7 @@ route.patch('/bookings/:id/status', async (req, res, next) => {
     const allowed = { booked: ['active', 'cancelled'], active: ['completed', 'cancelled'], completed: [], cancelled: [] };
     must(allowed[current.status].includes(nextStatus), 'Брондау күйін бұлай өзгертуге болмайды');
     if (nextStatus === 'active') must(new Date(current.end_time) > new Date(), 'Бұл брондаудың уақыты өтті');
-    const result = (await client.query('UPDATE bookings SET status=$1, total_amount=CASE WHEN $1=$2 THEN 0 ELSE total_amount END WHERE booking_id=$3 RETURNING *', [nextStatus, 'cancelled', bookingId])).rows[0];
+    const result = (await client.query("UPDATE bookings SET status=$1::varchar, total_amount=CASE WHEN $1::varchar='cancelled' THEN 0 ELSE total_amount END WHERE booking_id=$2 RETURNING *", [nextStatus, bookingId])).rows[0];
     if (nextStatus === 'cancelled') await client.query('UPDATE clients SET balance=balance+$1 WHERE client_id=$2', [current.total_amount, current.client_id]);
     await client.query('COMMIT'); res.json(result);
   } catch (e) { await client.query('ROLLBACK'); next(e); } finally { client.release(); }
