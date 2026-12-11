@@ -26,14 +26,15 @@ document.addEventListener('click',async e=>{const nav=e.target.closest('[data-pa
 document.addEventListener('change',async e=>{const el=e.target.closest('[data-pc-status]');if(el){try{await post(`/pcs/${el.dataset.pcStatus}/status`,{status:el.value},'PATCH');await refresh('Компьютер күйі жаңартылды')}catch(err){notify(err.message);render()}}});
 document.addEventListener('submit',async e=>{const f=e.target;if(!['search-form','booking-form','client-form','payment-form','bar-form'].includes(f.id))return;e.preventDefault();try{const v=values(f);if(f.id==='search-form'){const q=new URLSearchParams({start_time:new Date(v.start_time).toISOString(),end_time:new Date(v.end_time).toISOString()});if(v.zone_id)q.set('zone_id',v.zone_id);const rows=await api('/available-pcs?'+q);$('#free-results').textContent=rows.length?rows.map(r=>`${r.pc_code} (${r.zone_name})`).join(' · '):'Бұл аралықта бос компьютер жоқ';return}const paths={'booking-form':'/bookings','client-form':'/clients','payment-form':'/payments','bar-form':'/bar-orders'};if(v.start_time)v.start_time=new Date(v.start_time).toISOString();await post(paths[f.id],v);await refresh('Жазба сақталды')}catch(err){notify(err.message)}});
 $('#today').textContent=new Date().toLocaleDateString('kk-KZ',{year:'numeric',month:'long',day:'numeric'});
-load().catch(e=>{$('#main').innerHTML=`<div class="card">Деректер жүктелмеді: ${esc(e.message)}</div>`;notify(e.message)});
+// load only after authenticated session
+/* load().catch(e=>{$('#main').innerHTML=`<div class="card">Деректер жүктелмеді: ${esc(e.message)}</div>`;notify(e.message)}); */
 
 $('#detail-close').onclick=()=>$('#detail-dialog').close();
 $('#refresh-btn').onclick=()=>refresh('Деректер жаңартылды').catch(e=>notify(e.message));
 $('#logout-btn').onclick=async()=>{await post('/auth/logout',{});showLogin();};
-function showLogin(){ $('#login-overlay').hidden=false;$('#logout-btn').hidden=true;$('#password').focus(); }
-function showApp(){ $('#login-overlay').hidden=true;$('#logout-btn').hidden=false; }
-$('#login-form').onsubmit=async e=>{e.preventDefault();try{await post('/auth/login',{password:$('#password').value});$('#password').value='';showApp();await load()}catch(err){notify(err.message)}};
+function showLogin(){ $('#login-overlay').hidden=false;$('#admin-layout').hidden=true;$('#admin-header').hidden=true;$('#main').innerHTML='';$('#logout-btn').hidden=true;$('#password').focus(); }
+function showApp(){ $('#login-overlay').hidden=true;$('#admin-layout').hidden=false;$('#admin-header').hidden=false;$('#logout-btn').hidden=false; }
+$('#login-form').onsubmit=async e=>{e.preventDefault();try{await post('/auth/login',{username:$('#username').value,password:$('#password').value});$('#password').value='';showApp();await load()}catch(err){notify(err.message)}};
 document.addEventListener('input',e=>{if(e.target.id==='list-search'){state.search=e.target.value;const pos=e.target.selectionStart;render();$('#list-search').focus();$('#list-search').setSelectionRange(pos,pos)}});
 document.addEventListener('change',e=>{if(e.target.id==='pc-filter'){state.pcFilter=e.target.value;render()}if(e.target.id==='booking-filter'){state.bookingFilter=e.target.value;render()}});
-api('/auth/session').then(s=>s.authenticated?showApp():showLogin()).catch(()=>showLogin());
+api('/auth/session').then(async s=>{if(s.authenticated){showApp();await load()}else showLogin()}).catch(()=>showLogin());
