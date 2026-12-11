@@ -133,7 +133,17 @@ route.get('/bar-orders', async (_req, res, next) => {
 route.get('/reports', async (_req, res, next) => {
   try {
     const [zones, tariffs, clients, lowBalance] = await Promise.all([
-      pool.query("SELECT z.zone_name, COUNT(b.booking_id)::integer AS completed_count, COALESCE(SUM(b.total_amount),0) AS revenue FROM zones z LEFT JOIN pcs p USING(zone_id) LEFT JOIN bookings b ON b.pc_id=p.pc_id AND b.status='completed' GROUP BY z.zone_id ORDER BY revenue DESC"),
+      pool.query(`SELECT z.zone_name,
+        COUNT(DISTINCT p.pc_id)::integer AS pc_count,
+        COUNT(b.booking_id) FILTER (WHERE b.status='completed')::integer AS completed_count,
+        COALESCE(ROUND(SUM(EXTRACT(EPOCH FROM
+          LEAST(b.end_time, CURRENT_TIMESTAMP) - GREATEST(b.start_time, CURRENT_TIMESTAMP - INTERVAL '30 days'))
+          / 60) FILTER (WHERE b.booking_id IS NOT NULL) / (z.capacity * 30 * 24 * 60) * 100, 2), 0) AS utilization_percent,
+        COALESCE(SUM(b.total_amount) FILTER (WHERE b.status='completed'),0) AS revenue
+        FROM zones z JOIN pcs p USING(zone_id)
+        LEFT JOIN bookings b ON b.pc_id=p.pc_id AND b.status IN ('active','completed')
+          AND b.start_time<CURRENT_TIMESTAMP AND b.end_time>CURRENT_TIMESTAMP-INTERVAL '30 days'
+        GROUP BY z.zone_id,z.zone_name,z.capacity ORDER BY revenue DESC`),
       pool.query("SELECT t.tariff_name, z.zone_name, COUNT(b.booking_id)::integer AS completed_count, COALESCE(SUM(b.total_amount),0) AS revenue FROM tariffs t JOIN zones z USING(zone_id) LEFT JOIN bookings b ON b.tariff_id=t.tariff_id AND b.status='completed' GROUP BY t.tariff_id,z.zone_name ORDER BY revenue DESC"),
       pool.query("SELECT full_name, booking_expense, bar_expense, booking_expense+bar_expense AS total_expense, stored_balance FROM v_client_finances ORDER BY total_expense DESC LIMIT 8"),
       pool.query("SELECT c.full_name,c.balance,p.pc_code,b.start_time,b.total_amount FROM bookings b JOIN clients c USING(client_id) JOIN pcs p USING(pc_id) WHERE b.status='booked' AND b.start_time>now() AND c.balance<12000 ORDER BY b.start_time")
