@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Компьютерлік клуб — басқару</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/js/app.js"></script>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="mark">C</span><div><strong>Клуб есебі</strong><small>Әкімші жұмыс орны</small></div></div><span class="today" id="today"></span></header>
+  <div class="layout"><nav class="sidebar" aria-label="Бөлімдер">
+    <button class="nav active" data-page="pcs">Орындар және ПК</button>
+    <button class="nav" data-page="bookings">Брондау</button>
+    <button class="nav" data-page="clients">Клиенттер мен төлемдер</button>
+    <button class="nav" data-page="reports">Есептер (SQL)</button>
+  </nav><main id="main" class="main"><div class="loading">Деректер жүктелуде…</div></main></div>
+  <div id="toast" role="alert" aria-live="assertive" hidden></div>
+</body>
+</html>
