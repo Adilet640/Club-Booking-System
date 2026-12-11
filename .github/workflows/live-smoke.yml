@@ -1,0 +1,47 @@
+name: Жұмыс API тексеруі
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Сайт пен деректерді тексеру
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const base = 'https://club-booking-system.onrender.com';
+          async function get(path) {
+            for (let attempt = 0; attempt < 30; attempt++) {
+              try {
+                const res = await fetch(base + path, { signal: AbortSignal.timeout(20000) });
+                assert.equal(res.status, 200, `${path}: HTTP ${res.status}`);
+                return res;
+              } catch (error) {
+                if (attempt === 29) throw error;
+                await new Promise(resolve => setTimeout(resolve, 5000));
+              }
+            }
+          }
+          (async () => {
+            const home = await (await get('/')).text();
+            assert.match(home, /Орындар және ПК/);
+            assert.equal((await (await get('/api/health')).json()).status, 'ok');
+            for (const [path, size] of [['zones',4],['pcs',18],['tariffs',8],['clients',8],['bookings',13]]) {
+              const rows = await (await get('/api/' + path)).json();
+              assert.equal(rows.length, size, path);
+            }
+            const reports = await (await get('/api/reports')).json();
+            assert.equal(reports.zones.length, 4);
+            assert.equal(reports.zones.reduce((sum,z) => sum + Number(z.revenue), 0), 16500);
+            const start = new Date(Date.now() + 3600000);
+            const end = new Date(Date.now() + 7200000);
+            const available = await (await get('/api/available-pcs?start_time=' + encodeURIComponent(start.toISOString()) + '&end_time=' + encodeURIComponent(end.toISOString()))).json();
+            assert.ok(Array.isArray(available));
+            console.log('Сайт, анықтама, тізімдер, есептер және бос ПК іздеуі жұмыс істейді');
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          JS
